@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+from ipaddress import IPv4Address
 from urllib.parse import urlparse
 import os
 import yaml
@@ -70,6 +72,25 @@ def find_service_configuration_path(d: str) -> Optional[str]:
 
 def runtime_context() -> str:
     return os.getenv("CODEFLY__RUNTIME_CONTEXT")
+
+
+def listen_host(environ: Optional[Mapping[str, str]] = None) -> Optional[str]:
+    """Return the native listener address selected by the runtime, if present.
+
+    An absent setting preserves container and older agent defaults. A supplied
+    but invalid setting must never silently widen the bind address.
+    """
+    env = os.environ if environ is None else environ
+    if "CODEFLY_LISTEN_HOST" not in env:
+        return None
+    host = env["CODEFLY_LISTEN_HOST"]
+    if isinstance(host, str):
+        try:
+            if IPv4Address(host).is_loopback:
+                return host
+        except ValueError:
+            pass
+    raise ValueError("CODEFLY_LISTEN_HOST must be an IPv4 loopback address")
 
 
 def get_module() -> str:
